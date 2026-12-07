@@ -1,0 +1,489 @@
+<!DOCTYPE html>
+<html lang="ro">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>NutriAI – Analiză produse alimentare</title>
+<style>
+  :root {
+    --green: #2e7d32; --green-d: #1b5e20; --green-l: #e8f5e9;
+    --bg: #f4f7f4; --card: #ffffff; --text: #1d2b1f; --muted: #66756a; --border: #dce6dd;
+    --warn-bg: #fff4e5; --warn-b: #f0b45a; --err-bg: #fdecea; --err-b: #e57373;
+  }
+  * { box-sizing: border-box; }
+  [hidden] { display: none !important; }
+  body { margin: 0; font-family: system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
+         background: var(--bg); color: var(--text); line-height: 1.55; }
+  header { background: linear-gradient(135deg, var(--green-d), var(--green)); color: #fff; padding: 26px 20px; }
+  .wrap { max-width: 920px; margin: 0 auto; padding: 0 16px; }
+  .head-row { display: flex; justify-content: space-between; align-items: center; gap: 12px; flex-wrap: wrap; }
+  header h1 { margin: 0 0 4px; font-size: 1.9rem; }
+  header p { margin: 0; opacity: .9; }
+  #userBox { display: flex; align-items: center; gap: 10px; font-weight: 600; }
+  button.ghost { background: rgba(255,255,255,.15); color: #fff; border: 1px solid rgba(255,255,255,.5);
+         padding: 7px 14px; border-radius: 999px; font: inherit; cursor: pointer; }
+  button.ghost:hover { background: rgba(255,255,255,.28); }
+  main { padding: 20px 0 30px; }
+  .panel { background: var(--card); border: 1px solid var(--border); border-radius: 14px; padding: 22px; }
+  .narrow { max-width: 440px; margin: 0 auto; }
+  h2 { margin: 0 0 4px; font-size: 1.3rem; }
+  .hint { margin: 0 0 16px; color: var(--muted); font-size: .95rem; }
+  label { display: block; font-weight: 600; margin: 12px 0 4px; font-size: .92rem; }
+  .row { display: flex; gap: 10px; }
+  .row input { flex: 1; }
+  input[type=text], input[type=password] { width: 100%; padding: 11px 13px; border: 1px solid var(--border);
+         border-radius: 10px; font: inherit; background: #fff; color: var(--text); }
+  input:focus { outline: 2px solid var(--green-l); border-color: var(--green); }
+  button.primary { background: var(--green); color: #fff; border: 0; padding: 11px 20px; border-radius: 10px;
+         font: inherit; font-weight: 600; cursor: pointer; }
+  button.primary:hover { background: var(--green-d); }
+  button.secondary { background: #fff; color: var(--green-d); border: 1px solid var(--green); padding: 9px 16px;
+         border-radius: 10px; font: inherit; font-weight: 600; cursor: pointer; }
+  button.link { background: none; border: 0; color: var(--green-d); text-decoration: underline; font: inherit;
+         cursor: pointer; padding: 6px 4px; }
+  button:disabled { opacity: .55; cursor: wait; }
+  .status { margin: 12px 0 0; font-size: .95rem; color: var(--muted); }
+  .status.warn, .status.error { padding: 10px 14px; border-radius: 10px; color: var(--text); }
+  .status.warn { background: var(--warn-bg); border: 1px solid var(--warn-b); }
+  .status.error { background: var(--err-bg); border: 1px solid var(--err-b); }
+  .status:empty { display: none; }
+
+  .tabs { display: flex; gap: 8px; margin-bottom: 16px; flex-wrap: wrap; }
+  .tab { border: 1px solid var(--border); background: #fff; padding: 9px 18px; border-radius: 999px; cursor: pointer;
+         font: inherit; font-weight: 600; color: var(--muted); }
+  .tab.active { background: var(--green); border-color: var(--green); color: #fff; }
+  .view { display: none; }
+  .view.active { display: block; }
+  .view-head { display: flex; justify-content: space-between; align-items: center; gap: 10px; margin-bottom: 8px; }
+
+  .results { display: grid; gap: 8px; margin-top: 12px; }
+  .result { display: flex; justify-content: space-between; align-items: center; gap: 10px; text-align: left;
+         background: #fff; border: 1px solid var(--border); border-radius: 10px; padding: 11px 14px; cursor: pointer; font: inherit; }
+  .result:hover, .result.selected { border-color: var(--green); background: var(--green-l); }
+  .result .name { font-weight: 600; }
+  .result .sub { color: var(--muted); font-size: .88rem; }
+  .badge { min-width: 30px; text-align: center; font-weight: 700; color: #fff; padding: 3px 9px; border-radius: 6px; font-size: .85rem; }
+  .ns-A { background: #1e8f4e; } .ns-B { background: #7ab51d; } .ns-C { background: #e0b400; color: #333; }
+  .ns-D { background: #e67e22; } .ns-E { background: #d63031; }
+
+  #detail { margin-top: 22px; border-top: 1px solid var(--border); padding-top: 18px; }
+  .detail-head { display: flex; justify-content: space-between; align-items: flex-start; gap: 12px; flex-wrap: wrap; }
+  #detail h3 { margin: 0 0 2px; font-size: 1.2rem; }
+  .meta { color: var(--muted); font-size: .92rem; margin-bottom: 14px; }
+  .section-title { font-weight: 700; margin: 16px 0 8px; }
+  .grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(130px, 1fr)); gap: 10px; }
+  .stat { background: var(--green-l); border-radius: 10px; padding: 10px 12px; }
+  .stat.highlight { background: var(--green); }
+  .stat.highlight .v, .stat.highlight .l { color: #fff; }
+  .stat .v { font-size: 1.15rem; font-weight: 700; color: var(--green-d); }
+  .stat .l { font-size: .8rem; color: var(--muted); }
+  .chips { display: flex; flex-wrap: wrap; gap: 8px; }
+  .chip { padding: 6px 12px; border-radius: 999px; font-size: .9rem; font-weight: 600; border: 1px solid transparent; }
+  .lv-low { background: #e3f4e6; color: #1b5e20; border-color: #a5d6a7; }
+  .lv-medium { background: #fff1db; color: #8a5300; border-color: #f0c27a; }
+  .lv-high { background: #fde4e1; color: #a52a1f; border-color: #e8958c; }
+  .lv-unknown { background: #eef1ee; color: var(--muted); border-color: var(--border); }
+  .eval { margin: 0; padding-left: 18px; }
+  details { margin-top: 16px; }
+  summary { cursor: pointer; font-weight: 700; }
+  details p { color: var(--muted); font-size: .92rem; }
+  footer { text-align: center; color: var(--muted); font-size: .85rem; padding: 0 16px 30px; }
+  @media (max-width: 560px) { .row { flex-direction: column; } }
+</style>
+</head>
+<body>
+<header>
+  <div class="wrap head-row">
+    <div>
+      <h1>🥗 NutriAI</h1>
+      <p>Analiză de produse alimentare · date reale din Open Food Facts</p>
+    </div>
+    <div id="userBox" hidden>
+      <span>👤 <span id="userName"></span></span>
+      <button id="btnLogout" class="ghost">Deconectare</button>
+    </div>
+  </div>
+</header>
+
+<main class="wrap">
+
+  <!-- AUTENTIFICARE -->
+  <section id="authPanel" class="panel narrow" hidden>
+    <h2 id="authTitle">Autentificare</h2>
+    <p class="hint">Conectează-te pentru a-ți salva istoricul și produsele favorite.</p>
+    <label for="authUser">Nume utilizator</label>
+    <input id="authUser" type="text" autocomplete="username" maxlength="30">
+    <label for="authPass">Parolă</label>
+    <input id="authPass" type="password" autocomplete="current-password" maxlength="100">
+    <p>
+      <button id="btnAuth" class="primary">Conectează-te</button>
+      <button id="btnToggleAuth" class="link">Nu ai cont? Creează unul</button>
+    </p>
+    <p id="authStatus" class="status"></p>
+  </section>
+
+  <!-- APLICATIA -->
+  <section id="appPanel" class="panel" hidden>
+    <nav class="tabs">
+      <button class="tab active" data-tab="search">Căutare</button>
+      <button class="tab" data-tab="history">Istoric</button>
+      <button class="tab" data-tab="favorites">Favorite</button>
+    </nav>
+
+    <div id="view-search" class="view active">
+      <h2>Caută un aliment sau produs</h2>
+      <p class="hint">Vezi proteinele, valorile nutriționale la 100 g, Nutri-Score, gradul de procesare și indicatori de tip semafor.</p>
+      <div class="row">
+        <input id="q" type="text" placeholder="ex. iaurt grecesc, nutella, ovăz" autocomplete="off">
+        <button id="btnSearch" class="primary">Caută</button>
+      </div>
+      <p id="searchStatus" class="status"></p>
+      <div id="results" class="results"></div>
+    </div>
+
+    <div id="view-history" class="view">
+      <div class="view-head">
+        <h2>Istoric</h2>
+        <button id="btnClearHistory" class="secondary">Șterge istoricul</button>
+      </div>
+      <p id="historyStatus" class="status"></p>
+      <div id="historyList" class="results"></div>
+    </div>
+
+    <div id="view-favorites" class="view">
+      <h2>Produse favorite</h2>
+      <p id="favStatus" class="status"></p>
+      <div id="favList" class="results"></div>
+    </div>
+
+    <!-- DETALII PRODUS (comune) -->
+    <div id="detail" hidden>
+      <div class="detail-head">
+        <div>
+          <h3 id="dName"></h3>
+          <div id="dMeta" class="meta"></div>
+        </div>
+        <button id="btnFav" class="secondary"></button>
+      </div>
+
+      <div class="section-title">Valori nutriționale la 100 g</div>
+      <div id="nutr" class="grid"></div>
+
+      <div class="section-title">La ce să fii atent</div>
+      <div id="indicators" class="chips"></div>
+
+      <div class="section-title">Evaluare generală</div>
+      <ul id="evaluation" class="eval"></ul>
+
+      <details id="ingrBox">
+        <summary>Ingrediente</summary>
+        <p id="ingr"></p>
+      </details>
+    </div>
+  </section>
+</main>
+
+
+<script>
+  const $ = (id) => document.getElementById(id);
+
+  const NUTRI_TEXT = {
+    A: 'calitate nutrițională foarte bună', B: 'calitate nutrițională bună', C: 'calitate nutrițională medie',
+    D: 'calitate nutrițională slabă', E: 'calitate nutrițională foarte slabă'
+  };
+  const NOVA_TEXT = {
+    1: 'neprocesat sau minim procesat', 2: 'ingredient culinar procesat',
+    3: 'aliment procesat', 4: 'ultra-procesat'
+  };
+  const LEVEL_TEXT = { LOW: 'scăzut', MEDIUM: 'mediu', HIGH: 'ridicat', UNKNOWN: 'date indisponibile' };
+
+  let authMode = 'login';        // 'login' sau 'register'
+  let currentTab = 'search';
+  let currentProduct = null;
+  let favKeys = new Set();
+
+  const keyOf = (p) => p.name + '|' + (p.brand || '');
+
+  // ---------- comunicare cu serverul ----------
+  async function api(path, payload) {
+    try {
+      const opts = payload === undefined ? {} : {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify(payload)
+      };
+      const r = await fetch(path, opts);
+      const data = await r.json();
+      if (r.status === 401) {
+        showAuth('Sesiunea a expirat. Autentifică-te din nou.');
+        return { ok: false, error: data.error };
+      }
+      return data;
+    } catch (e) {
+      return { ok: false, error: 'Nu pot contacta aplicația locală. Verifică dacă rulează în IntelliJ.' };
+    }
+  }
+
+  function setStatus(id, msg, kind) {
+    const s = $(id);
+    s.className = 'status' + (kind ? ' ' + kind : '');
+    s.textContent = msg || '';
+  }
+
+  // ---------- autentificare ----------
+  function showAuth(msg) {
+    $('appPanel').hidden = true;
+    $('userBox').hidden = true;
+    $('authPanel').hidden = false;
+    setStatus('authStatus', msg || '', msg ? 'warn' : '');
+  }
+
+  async function showApp(username) {
+    $('authPanel').hidden = true;
+    $('appPanel').hidden = false;
+    $('userBox').hidden = false;
+    $('userName').textContent = username;
+    $('results').replaceChildren();
+    $('detail').hidden = true;
+    setStatus('searchStatus', '');
+    switchTab('search');
+    await loadFavKeys();
+  }
+
+  function setAuthMode(mode) {
+    authMode = mode;
+    const login = mode === 'login';
+    $('authTitle').textContent = login ? 'Autentificare' : 'Creează un cont';
+    $('btnAuth').textContent = login ? 'Conectează-te' : 'Creează cont';
+    $('btnToggleAuth').textContent = login ? 'Nu ai cont? Creează unul' : 'Ai deja cont? Conectează-te';
+    $('authPass').setAttribute('autocomplete', login ? 'current-password' : 'new-password');
+    setStatus('authStatus', '');
+  }
+
+  async function submitAuth() {
+    const username = $('authUser').value.trim();
+    const password = $('authPass').value;
+    if (!username || !password) { setStatus('authStatus', 'Completează numele și parola.', 'warn'); return; }
+    $('btnAuth').disabled = true;
+    const res = await api(authMode === 'login' ? '/api/login' : '/api/register', { username, password });
+    $('btnAuth').disabled = false;
+    if (!res.ok) { setStatus('authStatus', res.error || 'Eroare necunoscută.', 'error'); return; }
+    $('authPass').value = '';
+    showApp(res.username);
+  }
+
+  $('btnAuth').addEventListener('click', submitAuth);
+  $('authPass').addEventListener('keydown', (e) => { if (e.key === 'Enter') submitAuth(); });
+  $('authUser').addEventListener('keydown', (e) => { if (e.key === 'Enter') submitAuth(); });
+  $('btnToggleAuth').addEventListener('click', () => setAuthMode(authMode === 'login' ? 'register' : 'login'));
+  $('btnLogout').addEventListener('click', async () => {
+    await api('/api/logout', {});
+    favKeys = new Set();
+    $('authUser').value = '';
+    showAuth('');
+  });
+
+  // ---------- taburi ----------
+  document.querySelectorAll('.tab').forEach((tab) => {
+    tab.addEventListener('click', () => switchTab(tab.dataset.tab));
+  });
+
+  function switchTab(name) {
+    currentTab = name;
+    document.querySelectorAll('.tab').forEach((t) => t.classList.toggle('active', t.dataset.tab === name));
+    document.querySelectorAll('.view').forEach((v) => v.classList.toggle('active', v.id === 'view-' + name));
+    if (name === 'history') loadHistory();
+    if (name === 'favorites') loadFavorites();
+  }
+
+  // ---------- liste ----------
+  function productCard(p, subText, onClick) {
+    const btn = document.createElement('button');
+    btn.className = 'result';
+    const left = document.createElement('div');
+    const name = document.createElement('div');
+    name.className = 'name';
+    name.textContent = p.name;
+    const sub = document.createElement('div');
+    sub.className = 'sub';
+    sub.textContent = subText;
+    left.appendChild(name);
+    left.appendChild(sub);
+    btn.appendChild(left);
+    if (p.nutriScore) {
+      const b = document.createElement('span');
+      b.className = 'badge ns-' + p.nutriScore;
+      b.textContent = p.nutriScore;
+      b.title = 'Nutri-Score ' + p.nutriScore;
+      btn.appendChild(b);
+    }
+    btn.addEventListener('click', () => {
+      btn.parentElement.querySelectorAll('.result').forEach((r) => r.classList.remove('selected'));
+      btn.classList.add('selected');
+      onClick();
+    });
+    return btn;
+  }
+
+  const baseSub = (p) => [p.brand, p.quantity].filter(Boolean).join(' · ');
+
+  // ---------- cautare ----------
+  $('btnSearch').addEventListener('click', doSearch);
+  $('q').addEventListener('keydown', (e) => { if (e.key === 'Enter') doSearch(); });
+
+  async function doSearch() {
+    const q = $('q').value.trim();
+    if (!q) { setStatus('searchStatus', 'Introdu numele unui produs.', 'warn'); return; }
+    $('results').replaceChildren();
+    $('detail').hidden = true;
+    setStatus('searchStatus', 'Caut în Open Food Facts… (poate dura câteva secunde)');
+    $('btnSearch').disabled = true;
+    const res = await api('/api/search', { query: q });
+    $('btnSearch').disabled = false;
+
+    if (!res.ok) { setStatus('searchStatus', res.error || 'Eroare.', 'error'); return; }
+    if (res.products.length === 0) {
+      setStatus('searchStatus', 'Nu am găsit produse pentru „' + q + '". Încearcă un nume mai simplu sau în engleză (ex. yogurt).', 'warn');
+      return;
+    }
+    setStatus('searchStatus', 'Am găsit ' + res.products.length + ' produse. Alege unul:');
+    res.products.forEach((p) => $('results').appendChild(productCard(p, baseSub(p), () => showProduct(p, true))));
+  }
+
+  // ---------- istoric ----------
+  async function loadHistory() {
+    $('historyList').replaceChildren();
+    setStatus('historyStatus', 'Se încarcă…');
+    const res = await api('/api/history');
+    if (!res.ok) { setStatus('historyStatus', res.error || 'Eroare.', 'error'); return; }
+    if (res.items.length === 0) {
+      setStatus('historyStatus', 'Istoricul este gol. Produsele pe care le deschizi apar aici.');
+      return;
+    }
+    setStatus('historyStatus', '');
+    res.items.forEach((it) => {
+      const sub = [baseSub(it.product), 'văzut: ' + it.savedAt].filter(Boolean).join(' · ');
+      $('historyList').appendChild(productCard(it.product, sub, () => showProduct(it.product, false)));
+    });
+  }
+
+  $('btnClearHistory').addEventListener('click', async () => {
+    if (!confirm('Sigur ștergi tot istoricul? Favoritele rămân.')) return;
+    const res = await api('/api/history/clear', {});
+    if (!res.ok) { setStatus('historyStatus', res.error || 'Eroare.', 'error'); return; }
+    loadHistory();
+  });
+
+  // ---------- favorite ----------
+  async function loadFavKeys() {
+    const res = await api('/api/favorites');
+    favKeys = new Set(res.ok ? res.items.map((i) => keyOf(i.product)) : []);
+  }
+
+  async function loadFavorites() {
+    $('favList').replaceChildren();
+    setStatus('favStatus', 'Se încarcă…');
+    const res = await api('/api/favorites');
+    if (!res.ok) { setStatus('favStatus', res.error || 'Eroare.', 'error'); return; }
+    favKeys = new Set(res.items.map((i) => keyOf(i.product)));
+    if (res.items.length === 0) {
+      setStatus('favStatus', 'Nu ai produse favorite. Deschide un produs și apasă „Adaugă la favorite”.');
+      return;
+    }
+    setStatus('favStatus', '');
+    res.items.forEach((it) => {
+      $('favList').appendChild(productCard(it.product, baseSub(it.product), () => showProduct(it.product, false)));
+    });
+  }
+
+  function refreshFavButton() {
+    if (!currentProduct) return;
+    const isFav = favKeys.has(keyOf(currentProduct));
+    $('btnFav').textContent = isFav ? '★ În favorite' : '☆ Adaugă la favorite';
+  }
+
+  $('btnFav').addEventListener('click', async () => {
+    if (!currentProduct) return;
+    const p = currentProduct;
+    const isFav = favKeys.has(keyOf(p));
+    $('btnFav').disabled = true;
+    const res = isFav
+      ? await api('/api/favorites/remove', { name: p.name, brand: p.brand || '' })
+      : await api('/api/favorites/add', { product: p });
+    $('btnFav').disabled = false;
+    if (!res.ok) { alert(res.error || 'Eroare.'); return; }
+    if (isFav) favKeys.delete(keyOf(p)); else favKeys.add(keyOf(p));
+    refreshFavButton();
+    if (currentTab === 'favorites') loadFavorites();
+  });
+
+  // ---------- detalii produs ----------
+  function fmt(v, unit) {
+    return (v === null || v === undefined) ? '—' : Number(v).toFixed(1) + ' ' + unit;
+  }
+
+  function showProduct(p, saveToHistory) {
+    currentProduct = p;
+    $('detail').hidden = false;
+    $('dName').textContent = p.name;
+    $('dMeta').textContent = [p.brand, p.quantity, p.servingSize ? 'porție: ' + p.servingSize : '']
+      .filter(Boolean).join(' · ');
+    refreshFavButton();
+
+    const stats = [
+      ['Proteine', fmt(p.proteins, 'g'), true],
+      ['Energie', fmt(p.energyKcal, 'kcal')],
+      ['Grăsimi', fmt(p.fat, 'g')],
+      ['din care saturate', fmt(p.saturatedFat, 'g')],
+      ['Carbohidrați', fmt(p.carbs, 'g')],
+      ['din care zaharuri', fmt(p.sugars, 'g')],
+      ['Fibre', fmt(p.fiber, 'g')],
+      ['Sare', fmt(p.salt, 'g')]
+    ];
+    const grid = $('nutr');
+    grid.replaceChildren();
+    stats.forEach(([label, value, highlight]) => {
+      const d = document.createElement('div');
+      d.className = 'stat' + (highlight ? ' highlight' : '');
+      const v = document.createElement('div'); v.className = 'v'; v.textContent = value;
+      const l = document.createElement('div'); l.className = 'l'; l.textContent = label;
+      d.appendChild(v); d.appendChild(l);
+      grid.appendChild(d);
+    });
+
+    const chips = $('indicators');
+    chips.replaceChildren();
+    (p.indicators || []).forEach((ind) => {
+      const c = document.createElement('span');
+      c.className = 'chip lv-' + ind.level.toLowerCase();
+      c.textContent = ind.nutrient + ': ' + (LEVEL_TEXT[ind.level] || ind.level);
+      chips.appendChild(c);
+    });
+
+    const ev = $('evaluation');
+    ev.replaceChildren();
+    const addLine = (text) => { const li = document.createElement('li'); li.textContent = text; ev.appendChild(li); };
+    if (p.nutriScore) addLine('Nutri-Score ' + p.nutriScore + ': ' + (NUTRI_TEXT[p.nutriScore] || ''));
+    else addLine('Nutri-Score: indisponibil pentru acest produs.');
+    if (p.novaGroup) addLine('Grup NOVA ' + p.novaGroup + ': ' + (NOVA_TEXT[p.novaGroup] || ''));
+    else addLine('Grup NOVA (procesare): indisponibil pentru acest produs.');
+
+    if (p.ingredients) {
+      $('ingr').textContent = p.ingredients;
+      $('ingrBox').hidden = false;
+    } else {
+      $('ingrBox').hidden = true;
+    }
+    $('detail').scrollIntoView({ behavior: 'smooth', block: 'start' });
+
+    if (saveToHistory) api('/api/history/add', { product: p });
+  }
+
+  // ---------- pornire ----------
+  (async function init() {
+    const res = await api('/api/me');
+    if (res.ok && res.loggedIn) showApp(res.username); else showAuth('');
+  })();
+</script>
+</body>
+</html>
